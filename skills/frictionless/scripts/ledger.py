@@ -629,6 +629,22 @@ def _redact_k8s_pairs(text: str) -> str:
     return text
 
 
+_MULTILINE_QUOTED_SECRET = re.compile(
+    r"""(?P<head>["'][\w.-]*(?:pass(?:word|wd|phrase)?|secret|token|api[_-]?key|apikey|credential|"""
+    r"""private[_-]?key|access[_-]?key|auth)["']\s*[:=]\s*)(?P<quote>["'])(?P<body>"""
+    r"""(?:(?!\1)[^\\]|\\.){0,4000}\n(?:(?!\1)[^\\]|\\.){0,4000})(?P=quote)""",
+    re.I | re.S,
+)
+
+
+def _redact_multiline_quoted_secret(match: re.Match[str]) -> str:
+    """A quoted credential value that spans lines under a quoted key (a flow mapping,
+    as in JSON) collapses to ``<secret>`` with its quotes kept, so no half of it
+    survives (S11-D1). Under a plain key an unterminated quote stays a line-bounded
+    value, which is the round-10 contract."""
+    return match.group("head") + match.group("quote") + "<secret>" + match.group("quote")
+
+
 def _redact_yaml_multiline_values(text: str) -> str:
     """Redact closed multiline quoted values on a YAML key line; malformed quotes stop at EOL."""
     lines = text.splitlines(keepends=True)
@@ -1086,6 +1102,7 @@ def redact(text: str) -> str:
     text = _redact_yaml_nested_values(text)
     text = _redact_k8s_pairs(text)
     text = _redact_yaml_multiline_values(text)
+    text = _MULTILINE_QUOTED_SECRET.sub(_redact_multiline_quoted_secret, text)
     text = _redact_containers(text)
     text = _HAWK_AUTH.sub(_redact_hawk_auth, text)
     text = _HTTP_SIGNATURE.sub(_redact_signature_header, text)
