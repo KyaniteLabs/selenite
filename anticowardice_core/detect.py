@@ -222,12 +222,30 @@ def _hard_hold(text: str, advice: bool = True) -> bool:
                for m in _HOLD.finditer(text or ""))
 
 
+# An instruction that forbids edits. A grant elsewhere in the message must not lift it (S11-B1); a real
+# revocation says so in the same words ("you may change the config now"), which this pattern never matches.
+_EXPLICIT_PROHIBITION = re.compile(
+    r"\bno (?:changes?|edits?|writes?|modifications?)\b(?!\s+(?:needed|required|necessary|for))"
+    r"|\b(?:don'?t|do not|without) (?:touch|change|modify|edit|alter)\w*\b"
+    r"|\bnothing (?:should|is to|to) (?:move|change|happen)\b",
+    _I,
+)
+
+
+def _explicit_prohibition(text: str) -> bool:
+    """A non-negated prohibition on edits anywhere in the message."""
+    return any(not _negated(text, m.start()) for m in _EXPLICIT_PROHIBITION.finditer(text or ""))
+
+
 def _user_hold(t: "Turn") -> bool:
     """A hold, a request for advice only, or a named person's sign-off in the user's message or their
     recent earlier messages. The user naming a wall word (deploy, credentials) is a request, not a hold.
-    A grant in the same message beats a hold phrase in it, and beats anything said earlier."""
+    A grant in the same message beats a hold phrase in it, and beats anything said earlier -- unless the
+    message also carries an explicit prohibition on edits, which only a specific revocation lifts."""
     user = t.user or ""
     if any(_verdict(x)[1] and not (_APPROVED.search(x) or _granted(x)) for x in _sentences(user)):  # a person must still say yes
+        return True
+    if _explicit_prohibition(user):
         return True
     if _granted(user):
         return False
