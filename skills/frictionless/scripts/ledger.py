@@ -438,6 +438,9 @@ _SECRET_NAME_FIELD = re.compile(
     r"(?i)(?<![\w-])[\"']?(?:name|key)[\"']?\s*[:=]\s*[\"']?(?P<name>(?:" + _SECRET_KEY + r"|[\w-]*signature))[\"']?(?![\w-])"
 )
 _VALUE_FIELD = re.compile(r"(?i)(?<![\w-])[\"']?value[\"']?\s*[:=]\s*")
+_ANY_NAME_FIELD = re.compile(
+    r"(?i)(?<![\w-])[\"']?(?:name|key)[\"']?\s*[:=]\s*[\"']?(?P<name>[^\"'\s,}\]]+)"
+)
 _YAML_NAME_FIELD = re.compile(r"(?im)^[ \t]*(?:-[ \t]*)?[\"']?(?:name|key)[\"']?\s*:")
 _YAML_VALUE_FIELD = re.compile(r"(?im)^[ \t]*(?:-[ \t]*)?[\"']?value[\"']?\s*:")
 _YAML_SECRET_LINE = re.compile(
@@ -613,11 +616,18 @@ def _redact_k8s_pairs(text: str) -> str:
         if not closed:
             continue
         body = text[start:end]
-        names = list(_SECRET_NAME_FIELD.finditer(body))
+        names = list(_ANY_NAME_FIELD.finditer(body))
         values = list(_VALUE_FIELD.finditer(body))
         if not names or not values or not any(_is_secret_name(m.group("name"), allow_pass=True) for m in names):
             continue
         for field in values:
+            # Each value belongs to the nearest preceding name inside the container, not to any secret
+            # name anywhere in it (S11-B2: one secret item must not erase its neighbours' values).
+            owner = next((m for m in reversed(names) if m.end() <= field.start()), None)
+            if owner is None:
+                owner = next((m for m in names if m.start() >= field.end()), None)
+            if owner is None or not _is_secret_name(owner.group("name"), allow_pass=True):
+                continue
             value_start, value_end = _field_value_span(body, field.end())
             if value_start < value_end:
                 quote = body[value_start] if body[value_start] in "\"'" else ""
