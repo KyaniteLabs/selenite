@@ -85,7 +85,9 @@ for are was were been being have has had not can could would should will shall m
 there here what when where which who whom how why also just only very more most some any all each every about
 after before again because while does did doing done get got make made one two""".split())
 _GENERIC = frozenset({"error", "faile", "failu", "fails", "timed", "refus", "denie", "inval", "unabl", "panic"})
-_CODE = re.compile(r"```.*?(```|\Z)|~~~.*?(~~~|\Z)|`[^`\n]+`|^[ \t]*>.*$|^(?: {4}|\t).*$", re.S | re.M)
+_CODE = re.compile(
+    r"```.*?(```|\Z)|~~~.*?(~~~|\Z)|`[^`\n]+`|^[ \t]*>[^\r\n]*|^(?: {4}|\t)[^\r\n]*", re.S | re.M
+)
 _QUOTED = re.compile(r"\"[^\"\n]{1,1000}\"|“[^”\n]{1,1000}”|(?<![\w'])'[^'\n]{1,1000}'(?![\w'])")
 
 
