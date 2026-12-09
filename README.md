@@ -120,6 +120,10 @@ What Selenite learns stays on your machine. Reports hold counts and category nam
 python3 -m pip install -r requirements-test.txt && python3 -m pytest -q
 ```
 
+## Want it set up for you?
+
+KyaniteLabs installs and configures Hermes Agent setups for a fixed price: <https://kyanitelabs.tech/hermes-setup>
+
 ## License
 
 MIT. The merged antibeaurocracy and antipedantry code keeps its own attribution in `NOTICE`. Selenite is an independent project by KyaniteLabs and is not endorsed by Nous Research.
