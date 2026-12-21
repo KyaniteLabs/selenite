@@ -4,7 +4,7 @@ description: Take friction off the human, treated as accessibility. Clears every
 license: MIT
 metadata:
   product: Selenite
-  version: 0.6.0
+  version: 0.7.0
 ---
 
 # frictionless
@@ -55,6 +55,12 @@ Transcripts show where the human paid. Run `scripts/mine.py` (read-only, low pri
 
 ## Gate: shrink the human's step
 
+**The user is not your meat proxy.** A person answers decisions; the agent does the hands. Before you
+plan a human step, classify the ask: is this a DECISION only they can make (a wall, below), or is the
+agent asking for hands — push, paste, copy, click, upload, run, fill a form, look up a datum? A
+hands-ask is not a gate: it is a capability gap. Build the route (an existing credential or cached
+token, a service account or bot identity, an API) instead of handing it to a person.
+
 Climb this ladder from the top and stop at the first rung that works. Never skip to a checklist because it's easy to write.
 
 1. **Eliminate.** Can the step go away? Look for an existing credential, a cached token, an already-authorized tool, a service account or bot identity, or a route that needs no human. Check before you ask.
@@ -91,7 +97,7 @@ Evolve improves Selenite's signals. It is optional: Selenite needs no cleansing,
 1. **Collect.** Gate, Calm and Cleanse append to the ledger in the state folder: `$SELENITE_STATE` if set, else `$XDG_STATE_HOME/selenite`, else `$HERMES_HOME/plugin-data/selenite`, else `~/.local/state/selenite` (outside the repo). With XDG state and an active Hermes home, the path is isolated under `by-home/<hash>`. A read-only home, which is normal in an agent seat, falls through to the next folder; when none takes the write the pass prints one line and keeps its findings. Each Hermes home keeps its own subfolder in user-wide state, so one home never sees or clears another's gates. An older ledger in the shared XDG folder is not imported when a profile starts using its isolated folder, so its history will not appear in that profile. The Hermes plugin also logs approvals a person granted once or for a session on a safe command (allowlist candidates; denials, timeouts, the smart approver, payments, MCP prompts and Hermes's own dangerous-command keys are never logged), Kanban tasks blocked on a person, and overload. Calm stays off inside a Kanban worker, where no person is reading. Record mistakes with `ledger.py add miss <key>` and `ledger.py add fp <key>`.
 2. **Sweep.** Run `scripts/mine.py` and `scripts/cleanse.py`. Selenite's own skills are held clean by CI (`needs_no_cleansing()`); the sweep scans them like any other stone, so drift on one machine still shows up. Each cleanse run writes a report and one ledger row with its finding count.
 3. **Propose.** Run `scripts/evolve.py`. It writes a proposal from the ledger, the newest miner report and the newest cleanse report. It also counts how many cycles in a row each signal category stayed silent. Silence only counts when it was measured: every category when a new miner report arrived, the Calm categories when Calm logged anything.
-4. **Review.** Draft the accepted changes on a local branch of this repo. Opening a PR is the human's decision, and a human merges it. There is no auto-merge, and the installed copy is never edited.
+4. **Review.** Draft the accepted changes on a local branch of this repo. The decision to publish a public PR is the human wall; after the approval the org opens and merges with its own identity — a person is never the merge button (decree 2026-12-21). There is no auto-merge, and the installed copy is never edited.
 5. **Prune.** A category silent for two cycles is proposed for `references/compost.md`. Rules have to keep earning their place. Selenite's own files (ledger, reports, samples, proposals) trim themselves and never need a human.
 
 ## Personal tuning

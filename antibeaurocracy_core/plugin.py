@@ -56,6 +56,7 @@ DOCTRINE = f"""## Waits between agents (antibeaurocracy plugin)
 Before you block a card on another agent, check what the wait is for.
 - Still stop for a wall: {WALLS_TEXT}. Also for a machinery fault or a real task dependency.
 - Don't stop just to get another agent's OK, relay, ruling or ceremony for a step that is in your scope and can be undone. Do it and note how to undo it.
+- **The user is not your meat proxy.** A person answers decisions, not hands: never block on the CEO/user to push, paste, copy, click, upload, run, fill a form or look up a datum. Do it, or build the capability (org identity, bot/App token, API), or route it to the seat that has it. A hand-ask is F7-meat-proxy (FAKE), not HUMAN.
 - If you're unsure which it is, treat it as a wall and ask once: one line, the options, your default."""
 
 _state_lock = threading.Lock()

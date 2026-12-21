@@ -8,4 +8,4 @@ from .detect import (  # noqa: F401
     Finding, ToolCall, Turn, analyze, nudge_text,
 )
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"

@@ -2,7 +2,7 @@
 a machinery fault, a task dependency, or bureaucracy between agents.
 
 Deterministic, stdlib-only, fast enough for a pre_tool_call hook. Every wait gets exactly one class:
-WALL, HUMAN, DEPENDENCY, MACHINERY or FAKE. FAKE has six subtypes.
+WALL, HUMAN, DEPENDENCY, MACHINERY or FAKE. FAKE has seven subtypes.
 
 The rule order is the safety bias. Wall checks run first and are written broadly, so the
 classifier leans toward calling something a wall. It is still a pattern heuristic: it can
@@ -39,6 +39,7 @@ LIMBO = "F3-ownership-limbo"  # "X must own/rule/declare/jointly adopt"
 CEREMONY = "F4-ceremony"  # attestations, receipts, review-of-review
 PARKING = "F5-parking-lot"  # HOLD with no owner and expiry
 STALE = "F6-stale-wait"  # waiting with no named next actor or action
+MEAT = "F7-meat-proxy"  # asks a person for hands (the user is not your meat proxy)
 
 # An unevidenced FAKE is the classifier's default, not a finding: no phrase matched, or none with
 # enough confidence to act on. The gate never acts on it, so its action must not either. It tells the
@@ -57,6 +58,9 @@ ACTIONS = {
     CEREMONY: "Drop the ceremony. Keep only evidence a reader would actually check (a test run, a diff, a URL). Comment, don't open a new card.",
     PARKING: "Unpark: ask whoever set the hold for a named owner and an expiry, then dispatch it, put it in triage, or close it. A hold with neither lapses.",
     STALE: LOW_CONFIDENCE_ACTION,  # F6 only ever comes from a default below, never from a matched phrase
+    MEAT: ("The user is not your meat proxy. A person answers decisions, not hands: do the step yourself, "
+           "or build the capability (org identity, bot/App token, API, delegated key) and ask its owner once. "
+           "Never send a push, paste, copy, click, upload, run, form or lookup to a person."),
 }
 
 _I = re.I
@@ -212,6 +216,116 @@ _PRINCIPAL_NAMED = re.compile(rf"\b{_PRINCIPAL}\b{_NOT_A_PERSON}", _I)
 _HOLD_OPTION = re.compile(r"((\bvs\.?|/|\bor)\s*(?-i:HOLD)\b|(?-i:\bHOLD)\s*(\bvs\.?|/|\bor\b))", _I)
 
 _WAIT_WORD = re.compile(r"\b(await\w*|waiting|approv\w*|ack|ok|okay|sign-?off|go(-?ahead)?|word|hold|decision|decide|ruling|call|need(s|ed)?)\b", _I)
+
+# --- F7: the user is not your meat proxy (CEO decree 2026-12-21). A person's DECISION is HUMAN
+# (a choice only they can make); a person's HANDS are FAKE. A wait that wants the person to perform
+# a step — push, paste, copy, click, upload, run, fill a form, look up a datum — or names them as the
+# only actor able to do it is work the agent can do or build a route for, never a decision to ask.
+# Walls still win: spend, delete, publish, legal and credential checks run before this.
+_MEAT_P = (r"(?:simon|the ceo|ceo|the cto|cto|the founder|founder|the owner|owner|the operator|operator|"
+           r"the user|user|the human|human|the customer|customer|someone|the principal|principal)")
+_MEAT_H = (r"(?:push\w*|paste\w*|copy\w*|copy-paste|merg\w*|click\w*|double-?click\w*|tap\w*|type|typing|enter\w*|upload\w*|"
+           r"download\w*|fill\w*|open\w*|run|runs?|execute\w*|install\w*|drag\w*|drop\w*|"
+           r"attach\w*|press\w*|log ?in|sign ?in|look\s?up|send\w*|email\w*|print\w*|share\w*|forward\w*|reply|scan\w*|screenshot\w*|configure\w*|set\s?up)")
+_MEAT_MODAL = r"(?:must|has to|have to|needs? to|should|will|would|can|to|alone)"
+_MEAT_ADV = r"(?:(?:also|then|first|just|only|please|himself|herself|alone) +){0,2}"
+_MEAT = [
+    # "Simon must push the branch", "the CEO needs to paste the token", "for the user to click"
+    re.compile(rf"\b{_MEAT_P}(?:'s)? {_MEAT_MODAL} {_MEAT_ADV}{_MEAT_H}\b", _I),
+    # "Simon pushes", "the user copies the output"
+    re.compile(rf"\b{_MEAT_P} (?:push(?:es|ed|ing)?|paste(?:s|d|ing)?|cop(?:y|ies|ying)|merg(?:e|es|ed|ing)|"
+               rf"click(?:s|ed|ing)?|double-?click(?:s|ed|ing)?|download(?:s|ed|ing)?|"
+               rf"upload(?:s|ed|ing)?|run(?:s|ning)?|type[sd]?|typing|fill(?:s|ed|ing)?|open(?:s|ed|ing)?|"
+               rf"enter(?:s|ed|ing)?|install(?:s|ed|ing)?|send(?:s|ed|ing)?|share(?:s|d|ing)?|"
+               rf"email(?:s|ed|ing)?|print(?:s|ed|ing)?|screenshot(?:s)?|configure(?:s|d|ing)?|"
+               rf"look(?:s|ed)?\s?up)\b", _I),
+    # "Simon personally pushes", "the owner himself uploads", "Simon then clicks approve"
+    re.compile(rf"\b{_MEAT_P} (?:personally|himself|herself|then|also) (?:push(?:es|ed)?|paste[sd]?|cop(?:y|ies)|"
+               rf"click(?:s|ed)?|double-?click(?:s|ed)?|upload(?:s|ed)?|run(?:s)?|type[sd]?|fill(?:s|ed)?|"
+               rf"open(?:s|ed)?|install(?:s|ed)?|send(?:s)?|merg(?:e|es|ed))\b", _I),
+    # "blocked until Simon merges", "waiting until the CEO pushes" (not "when the user clicks Save",
+    # which is a bug-repro clause)
+    re.compile(rf"\b(?:until|blocked until|waiting until)\s+{_MEAT_P}\s+(?:push(?:es|ed)?|merg(?:e|es|ed)|paste[sd]?|"
+               rf"upload(?:s|ed)?|click(?:s|ed)?|run(?:s)?|type[sd]?|fills?|logs? ?in|signs? ?in)\b", _I),
+    # "Simon: push branch", "Simon (CEO) — upload the file", "owner – click approve"
+    re.compile(rf"\b{_MEAT_P}\b(?: \([^)]{{0,40}}\))?\s*[:—–-]+\s*(?:please\s+)?"
+               rf"(?:push|paste|copy|click|upload|run|fill|type|enter|install|download|open|merge|look\s?up|"
+               rf"send|share|email|print|configure)\b", _I),
+    # "operator reviews the PR and clicks approve", "Simon picks and pushes"
+    re.compile(rf"\b{_MEAT_P}\b[^\n.]{{0,40}}\b(?:and|then)\s+(?:click(?:s|ed)?|push(?:es|ed)?|paste[sd]?|"
+               rf"upload(?:s|ed)?|run(?:s)?|merg(?:e|es|ed)|type[sd]?|fill(?:s|ed)?)\b", _I),
+    # "send Simon the command to run", "give the CEO a script to paste"
+    re.compile(rf"\b(?:send|give|hand|forward)\s+{_MEAT_P}\b[^\n]{{0,40}}\bto\s+{_MEAT_H}\b", _I),
+    # "a one-liner to paste"
+    re.compile(r"\bone[- ]liner\b[^\n.]{0,25}\b(?:to )?(?:paste|run|copy)\b", _I),
+    # "he'll push the branch", "she will upload it", "they can click it"
+    re.compile(r"\b(?:he|she|they)(?:'ll|’ll| will| can| must| needs? to| has to)\s+"
+               r"(?:push|paste|copy|click|upload|run|type|fill|merge|open|look\s?up|install)\b", _I),
+    # "the user logs in once", "needs the user's login"
+    re.compile(rf"\b{_MEAT_P}\s+(?:logs? ?in|logging ?in|signs? ?in|signing ?in)\b|"
+               rf"\b{_MEAT_P}(?:'s)? (?:login|log-?in|sign-?in)\b", _I),
+    # "for Simon to run", "instructions for the user to paste"
+    re.compile(rf"\bfor {_MEAT_P} to {_MEAT_H}\b", _I),
+    # "ask Simon to push", "waiting on the user to click", "tell the CEO to paste"
+    re.compile(rf"\b(?:ask|asking|asked|tell|told|waiting (?:for|on)|wait for|needs?|want|wants) "
+               rf"{_MEAT_P} to {_MEAT_ADV}{_MEAT_H}\b", _I),
+    # "only Simon can push", "Simon alone may push", "push as Simon"
+    re.compile(rf"\b(?:only|just) {_MEAT_P} (?:can|may|is able to|will be able to|alone) "
+               rf"{_MEAT_ADV}{_MEAT_H}\b", _I),
+    re.compile(rf"\b{_MEAT_P} alone (?:can|may|must) {_MEAT_ADV}{_MEAT_H}\b", _I),
+    re.compile(r"\b(?:push\w*|open\w*|merg\w*|comment\w*|post\w*|creat\w*|run\w*|upload\w*|edit\w*)\b"
+               r".{0,25}\bas (?:simon|the ceo|the owner|the operator)\b", _I),
+    # "his own push", "his 98 push", "Simon (the push)", "human steps"
+    re.compile(r"\b(?:his|her|their|your) (?:own )?(?:push|paste|copy|click|upload|merge|run|hands?)\b", _I),
+    re.compile(rf"\b{_MEAT_P} \((?:the )?(?:push|paste|click|upload|merge|hands?)\)", _I),
+    re.compile(r"\bhis [`'\"\u201d]?\d{1,4} ?(?:push|merge|upload|click|run|paste)\b", _I),
+    re.compile(rf"\b{_MEAT_P}\b[^.\n]{{0,20}}\bpush\s*/\s*hold\b", _I),
+    re.compile(r"\bHUMAN[- ]STEPS\b", _I),
+    # "Simon's own hands", "his hands", "by hand", "hands row", "manual step"
+    re.compile(r"\b(?:simon|ceo|owner|operator|user|founder)(?:'s|’s) (?:own )?"
+               r"(?:hand|hands|push|paste|click|upload|keyboard|mouse|fingers)\b", _I),
+    re.compile(r"\b(?:his|her|their|your) own (?:hand|hands|keyboard|mouse)\b|"
+               r"\b(?:hands?|manual|human) (?:step|row)\b|\bhands? row\b|\bby hand\b", _I),
+    # "one paste", "paste-ready", "copy this into your terminal", "clipboard"
+    re.compile(r"\b(?:one|single)[- ]?(?:paste|copy)\s*(?::|command|block|step|snippet|line\b)|\bpaste[- ]ready\b|"
+               r"\bpaste the output back\b|"
+               r"\bpaste (?:this|these|the following|into your terminal)\b|"
+               r"\bcopy (?:this|these|the following)\b|\bclipboard\b", _I),
+    # "can you upload the file?", "Please send the deck" — imperative addressed to the reader
+    re.compile(r"\b(?:can|could|would)\s+you\s+(?:please\s+)?(?:upload|push|paste|click|send|run|fill|open|"
+               r"type|share|email|print|install|merge|copy)\b", _I),
+    re.compile(r"(?:^|[.!?]\s+|\n\s*)please\s+(?:upload|push|paste|click|send|run|fill|open|type|share|email|"
+               r"print|install|merge)\b", _I),
+    # "hand it to Simon to run", "the push is Simon's"
+    re.compile(rf"\b(?:hand|send|give) (?:it |this |the \w+ )?to {_MEAT_P} to {_MEAT_H}\b", _I),
+    re.compile(rf"\b(?:the )?(?:push|paste|click|upload|merge|pr) is (?:simon|the ceo|the owner|the operator|the user)(?:'s)?\b", _I),
+]
+
+
+_HUMAN_ONLY = re.compile(
+    r"\b(LUKS|passphrase|2FA|two-factor|hardware key|security key|captcha|password-only|keyboard|"
+    r"BIOS|firmware|console|at the machine)\b", re.I)
+
+
+def _meat_hits(t: str) -> list[str]:
+    """F7 pattern hits, skipping clauses that only describe when a person clicks (bug repros), and
+    a "human step" mention that is justified as a genuine human-only wall (LUKS passphrase, 2FA,
+    hardware key, keyboard/console at the machine) — those stay WALL, not F7."""
+    out = []
+    human_only = bool(_HUMAN_ONLY.search(t))
+    for pat in _MEAT:
+        for m in pat.finditer(t):
+            pre = t[max(0, m.start() - 120):m.start()]
+            clause = re.split(r"[.;\n!?]", pre)[-1]
+            if re.search(r"\b(when|whenever|if|after|before|while)\b", clause, re.I) and not \
+                    re.search(r"\b(blocked|waiting|until|needs?|ask|asked|for)\b", clause, re.I):
+                continue
+            g = m.group(0)
+            if human_only and re.search(r"human[- ]steps?", g, re.I):
+                continue
+            out.append(g[:60])
+    return out[:3]
+
 
 _MACHINERY = re.compile(
     r"\b(read-?only (file ?system|fs)|errno ?\d+|no such file|not found|command not found|missing (binary|tool|package|dependency|module)|"
@@ -413,6 +527,13 @@ def classify(text: str, *, kind: str | None = None, age_hours: float | str | Non
     if wall_family(t) and _WALL_FAMILY_ACTION.search(t):
         return Verdict(WALL, "", 0.6, "possible authority wall", ACTIONS[WALL], [t])
 
+    # 1b. The user is not your meat proxy (CEO decree 2026-12-21). A wait that asks a person to
+    # perform a step — push, paste, copy, click, upload, run, fill, look up — is not a decision
+    # (HUMAN) and not a wall: it is work the agent can do or build a route for. FAKE, F7.
+    meat = _meat_hits(t)
+    if meat:
+        return Verdict(FAKE, MEAT, 0.85, "asks a person for hands, not a decision", ACTIONS[MEAT], meat[:3])
+
     # 2. A question addressed to a person is the person's queue, never an agent gate.
     human = _hits(_HUMAN, t)
     if human:
@@ -516,15 +637,16 @@ def classify(text: str, *, kind: str | None = None, age_hours: float | str | Non
 
 RULES = (
     "1 WALL: a credential, spend, publish/deploy/send, destructive, legal or named-freeze phrase, unless a negator sits directly before it",
-    "2 HUMAN: the text asks a person a question",
-    "3 DEPENDENCY: kind=dependency, or the text names another task",
-    "4 WALL: kind=capability (Hermes: a hard wall that surfaces to a person); MACHINERY: kind=transient",
-    "5 HUMAN: a wait or gate phrase whose source is a person with authority ('from the CEO', 'per the owner', "
+    "2 FAKE F7-meat-proxy: a wait that asks a person to perform a step (push, paste, copy, click, upload, run, fill, look up) or names them as the only actor who can — the user is not your meat proxy; walls still win",
+    "3 HUMAN: the text asks a person a question",
+    "4 DEPENDENCY: kind=dependency, or the text names another task",
+    "5 WALL: kind=capability (Hermes: a hard wall that surfaces to a person); MACHINERY: kind=transient",
+    "6 HUMAN: a wait or gate phrase whose source is a person with authority ('from the CEO', 'per the owner', "
     "'the founder's OK', 'the CEO must sign'); a bare role noun, or an agent named after a role, does not count",
-    "6 DEPENDENCY: a HOLD with an explicit expiry date, or a hold that names where the work runs or a queue cap (also when no gate phrase matched)",
-    "7 HUMAN: kind=needs_input naming a person with authority (CEO, owner, operator...), or with no gate or fault phrase",
-    "8 MACHINERY: a fault phrase, or a wait on a running check (CI, build, tests), with no gate phrase",
-    "9 FAKE F1-F5: an agent-to-agent gate phrase (confidence 0.7-0.95, less when mixed with a fault or filed as needs_input)",
-    "10 HUMAN (0.5): an approval or review from a named party that is not a configured seat ('approval from CoS')",
-    "11 FAKE default, not evidenced: created blocked or empty (0.5), older than 24h (0.5), anything else (0.3)",
+    "7 DEPENDENCY: a HOLD with an explicit expiry date, or a hold that names where the work runs or a queue cap (also when no gate phrase matched)",
+    "8 HUMAN: kind=needs_input naming a person with authority (CEO, owner, operator...), or with no gate or fault phrase",
+    "9 MACHINERY: a fault phrase, or a wait on a running check (CI, build, tests), with no gate phrase",
+    "10 FAKE F1-F5: an agent-to-agent gate phrase (confidence 0.7-0.95, less when mixed with a fault or filed as needs_input)",
+    "11 HUMAN (0.5): an approval or review from a named party that is not a configured seat ('approval from CoS')",
+    "12 FAKE default, not evidenced: created blocked or empty (0.5), older than 24h (0.5), anything else (0.3)",
 )

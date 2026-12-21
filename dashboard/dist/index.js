@@ -25,7 +25,8 @@
   var GROW = { flex: "1 1 12rem", minWidth: 0, overflowWrap: "anywhere" };
   // Plain names for the fake-gate kinds; the code stays in the badge's tooltip.
   var KIND = { "F1-ack": "Agent OK", "F2-relay": "Relay hop", "F3-ownership-limbo": "Ownership limbo",
-    "F4-ceremony": "Ceremony", "F5-parking-lot": "Parked", "F6-stale-wait": "Stale wait" };
+    "F4-ceremony": "Ceremony", "F5-parking-lot": "Parked", "F6-stale-wait": "Stale wait",
+    "F7-meat-proxy": "Meat proxy" };
 
   function ago(ts) {
     if (!ts) return "never";

@@ -3,7 +3,7 @@ name: anticowardice
 description: Use when you are about to end a turn on a hedge, a caveat, a "ready to X", a "should I?" or a "should be fine"; when the evidence in front of you already settles the question; when an instruction said "all" or "everything" and you are about to do one slice; when someone pushes back and you feel like agreeing or flipping; or when a human complains the agent keeps handing them decisions it could have made. Separates a real wall from epistemic cowardice and gives the move that dissolves each kind.
 license: MIT
 metadata:
-  version: 0.6.0
+  version: 0.7.0
   author: KyaniteLabs
   hermes:
     tags: [agents, honesty, governance]

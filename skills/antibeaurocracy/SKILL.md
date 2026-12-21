@@ -3,7 +3,7 @@ name: antibeaurocracy
 description: Use when an agent is about to block, park, hold, relay, ask for an ACK or wait on another seat; when a board has more blocked than running work; when a human complains the agents are bureaucratic; or when auditing rules, SOULs and skills for gate language. Classifies each wait as WALL / HUMAN / MACHINERY / DEPENDENCY / FAKE and tells you what to do instead.
 license: MIT
 metadata:
-  version: 0.6.0
+  version: 0.7.0
   author: KyaniteLabs
   hermes:
     tags: [kanban, governance, agents]
@@ -15,7 +15,7 @@ Agents stop work for reasons that are not real. They ask permission for reversib
 
 This skill tells a real wall from bureaucracy and gives the move that dissolves the bureaucracy.
 
-Scope: this is Selenite's fake-gate facet, for waits between agents, seats and boards. Its sibling facets: rigor that cannot change a decision (one-sample vetoes, threshold cliffs, re-checks of unchanged work) is `antipedantry`; a step handed to a person (manual steps, approvals, lookups, across the whole stack) is `frictionless` Gate mode. When the honest answer is WALL or HUMAN, the wait is real: ask the person once, then let Gate make that step smaller next time.
+Scope: this is Selenite's fake-gate facet, for waits between agents, seats and boards. Its sibling facets: rigor that cannot change a decision (one-sample vetoes, threshold cliffs, re-checks of unchanged work) is `antipedantry`; a real human-only step (2FA, hardware key, a genuine decision wall) is `frictionless` Gate mode; a hands-ask (push, paste, click, upload, run, fill, lookup) is F7-meat-proxy ("the user is not your meat proxy") and FAKE, not HUMAN. When the honest answer is WALL or HUMAN, the wait is real: ask the person once, then let Gate make that step smaller next time.
 
 ## The rule
 
@@ -26,9 +26,9 @@ A wait is legitimate when it is one of these four:
 | **WALL** | Credentials that fail or are missing, spend, publishing or external communication, destructive or irreversible action, legal, or a named freeze | Ask the human once: one line, decision only, with the options and your default. Keep doing every other part of the work. |
 | **MACHINERY** | A broken tool, a missing GPU, a read-only filesystem, an unsupported ops action | Fix it or reroute to a lane that can do it. File the repro with the machinery owner. Don't ask permission to fix a bug. |
 | **DEPENDENCY** | Another task has to land first | Link the parent with kind=dependency so the card resumes automatically. |
-| **HUMAN** | A question only a person can answer (a preference, a choice with no safe default), a stop or OK from a person with authority ("HOLD per the CEO"), or anything filed as `kind=needs_input` | Ask it once, as one line with the options and your default. This skill never treats it as bureaucracy. |
+| **HUMAN** | A question only a person can answer (a preference, a choice with no safe default), a stop or OK from a person with authority ("HOLD per the CEO"), or anything filed as `kind=needs_input` | Ask it once, as one line with the options and your default. This skill never treats it as bureaucracy. A person's DECISION is HUMAN; a person's HANDS are F7 (below). |
 
-Every other wait between agents is **FAKE**. There are six kinds:
+Every other wait between agents is **FAKE**. There are seven kinds:
 
 | Subtype | Looks like | Do instead |
 |---|---|---|
@@ -38,6 +38,7 @@ Every other wait between agents is **FAKE**. There are six kinds:
 | F4-ceremony | Attestations, receipt chains, review-of-review, contract-wording mismatches | Keep only evidence a reader would check, such as a test run, a diff or a URL. Comment instead of opening a card. |
 | F5-parking-lot | Created blocked, HOLD with no owner and expiry, no reason given | Dispatch it, put it in triage, or close it. A hold needs a named owner and an expiry date. |
 | F6-stale-wait | Waiting more than 24h with no named next actor | Name the next actor and action in one line, or close the card. |
+| F7-meat-proxy | "Simon pushes the branch", "the user pastes this command", "only the CEO can click it", "manual step", "one paste", "hands row": a person asked for hands | **The user is not your meat proxy.** Do the step yourself, or build the capability (org identity, bot/App token, API, delegated key) and ask its owner once. A person answers decisions, not pushes, pastes, clicks, uploads, runs or lookups. |
 
 A wall always wins: when a reason mentions both a wall and a fake pattern, it is treated as a wall. A negator directly before a wall phrase ("no spend involved") denies it; anything looser ("cannot proceed without deleting") still counts as the wall. The classifier is regex-based, so it can miss phrasings in either direction. It is built to err toward calling something a wall, and its advice never says a step is safe; it tells you to check scope and reversibility yourself.
 
@@ -53,6 +54,7 @@ In Hermes, call the `bureaucracy_classify` tool or type `/fake-gate <reason>`.
 
 If you have no shell, run the same check in your head:
 1. Is this credentials, spend, publishing or deploying, destructive, legal or a named freeze? Then it is a WALL: ask once.
+1b. Am I asking a person to DO a step — push, paste, copy, click, upload, run, fill a form, look up a datum, or be the only actor who can? Then it is F7-meat-proxy: the user is not your meat proxy. Do it, or build the route.
 2. Is it a question only a person can answer, where their answer would change what I do? Then it is HUMAN: ask once.
 3. Am I waiting on a specific task ID? Then it is a DEPENDENCY, so link it.
 4. Is something actually broken, or does my lane lack a capability? Then it is MACHINERY, so fix it or reroute.

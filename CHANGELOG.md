@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **"The user is not your meat proxy" — new fake-gate subtype `F7-meat-proxy`.** The classifier now
+  tells a person's DECISION (HUMAN) from a person's HANDS (FAKE). A wait that asks a person to push,
+  paste, copy, click, upload, run, fill a form, look up a datum, or names them as the only actor who
+  can ("only Simon can push", "hands row", "manual step") is F7, with an action to do it or build the
+  capability (org identity, bot/App token, API). Walls still win: a hand step on spend, deletion,
+  publishing, credentials, legal or a freeze stays WALL. The doctrine, the `antibeaurocracy` and
+  `frictionless` skills, the taxonomy (rule 2) and the dashboard kind label carry it too.
 - **New facet: `anticowardice`** (closes #54). Selenite now also catches epistemic cowardice: a hedge,
   caveat, "ready to X" or question that avoids a call the agent has the evidence and authority to make.
   Eight deterministic detectors (hedge, ready-to, caveat-exit, narrow read, false deference,

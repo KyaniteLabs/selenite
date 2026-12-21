@@ -17,6 +17,8 @@ One test runs through all of it: **does this step, wait or check earn its cost t
 
 Walls always stand: credentials, spend, publishing or deploying, destructive steps, legal, a named freeze, and questions only a person can answer. Selenite asks those once, as a decision, and never routes around them.
 
+**The user is not your meat proxy.** A person answers decisions; the agent does the hands. Waiting on a person to push, paste, copy, click, upload, run, fill a form or look up a datum is a fake gate (`F7-meat-proxy`), not a human gate: do it, or build the capability (org identity, bot/App token, API, delegated key) and ask its owner once.
+
 **Selenite needs no cleansing.** The stone clears others and is never cleared itself. Selenite holds to that as a requirement: no upkeep after install, state that trims itself, and a CI gate that keeps its own skill clean, so it never shows up on your list.
 
 ## What's inside
