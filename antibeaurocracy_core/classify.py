@@ -40,6 +40,7 @@ CEREMONY = "F4-ceremony"  # attestations, receipts, review-of-review
 PARKING = "F5-parking-lot"  # HOLD with no owner and expiry
 STALE = "F6-stale-wait"  # waiting with no named next actor or action
 MEAT = "F7-meat-proxy"  # asks a person for hands (the user is not your meat proxy)
+CONTEXTUAL_ABSTENTION_REASON = "contextual description or rejected handoff; no actionable wait established"
 
 # An unevidenced FAKE is the classifier's default, not a finding: no phrase matched, or none with
 # enough confidence to act on. The gate never acts on it, so its action must not either. It tells the
@@ -58,9 +59,9 @@ ACTIONS = {
     CEREMONY: "Drop the ceremony. Keep only evidence a reader would actually check (a test run, a diff, a URL). Comment, don't open a new card.",
     PARKING: "Unpark: ask whoever set the hold for a named owner and an expiry, then dispatch it, put it in triage, or close it. A hold with neither lapses.",
     STALE: LOW_CONFIDENCE_ACTION,  # F6 only ever comes from a default below, never from a matched phrase
-    MEAT: ("The user is not your meat proxy. A person answers decisions, not hands: do the step yourself, "
-           "or build the capability (org identity, bot/App token, API, delegated key) and ask its owner once. "
-           "Never send a push, paste, copy, click, upload, run, form or lookup to a person."),
+    MEAT: ("The user is not your meat proxy. Verify the actual task, available authorized route, and current owner. "
+           "Do the step yourself or repair/reroute within scope when possible. Do not grant access or bypass consent. "
+           "Ask only for necessary user-owned input, a real decision, or a verified human-only action."),
 }
 
 _I = re.I
@@ -217,8 +218,7 @@ _HOLD_OPTION = re.compile(r"((\bvs\.?|/|\bor)\s*(?-i:HOLD)\b|(?-i:\bHOLD)\s*(\bv
 
 _WAIT_WORD = re.compile(r"\b(await\w*|waiting|approv\w*|ack|ok|okay|sign-?off|go(-?ahead)?|word|hold|decision|decide|ruling|call|need(s|ed)?)\b", _I)
 
-# --- F7: the user is not your meat proxy (CEO decree 2026-12-21). A person's DECISION is HUMAN
-# (a choice only they can make); a person's HANDS are FAKE. A wait that wants the person to perform
+# --- F7: the user is not your meat proxy (CEO decree 2026-12-21). Genuine decisions and user-only input remain HUMAN; avoidable handoffs may be FAKE. A wait that wants the person to perform
 # a step — push, paste, copy, click, upload, run, fill a form, look up a datum — or names them as the
 # only actor able to do it is work the agent can do or build a route for, never a decision to ask.
 # Walls still win: spend, delete, publish, legal and credential checks run before this.
@@ -325,6 +325,59 @@ def _meat_hits(t: str) -> list[str]:
                 continue
             out.append(g[:60])
     return out[:3]
+
+# Contextual exceptions are evidence hints, not proof of a capability or permission.
+# Evaluate independent sentences separately so a benign UI description cannot
+# suppress another, genuine handoff elsewhere in the same record.
+_INPUT_ONLY = re.compile(
+    r"\b(?:your unique source (?:document|file|data)|only (?:the user|you|the person) (?:has|have) (?:the|this|that) (?:file|data|document))\b"
+    r"|\bno agent has access to it\b", _I)
+_PRODUCT_UI = re.compile(
+    r"\b(?:the user|user|customer) (?:clicks|taps|selects) (?:Save|Submit|Play) (?:in|within) the product(?:'s)? (?:UI|interface)\b", _I)
+_PHYSICAL_WALL = re.compile(
+    r"\b(?:type|enter) (?:the |a )?(?:disk )?passphrase (?:at|on) the LUKS screen\b"
+    r"|\bpress the physical power button\b[^.\n]{0,70}\bno remote actuator exists\b", _I)
+_NEGATED_HANDOFF = re.compile(
+    r"\b(?:do not|don't|never) (?:ask|tell|require) " + _MEAT_P + r" to " + _MEAT_H + r"\b", _I)
+_RESOLVED_HANDOFF = re.compile(r"^\s*No,?\s+we have an authorized connector and will do it ourselves\b", _I)
+
+def _f7_context(text: str) -> tuple[list[str], bool, bool, bool]:
+    """Return independent unsuppressed hand-asks and advisory contextual flags."""
+    # Split independent actions at bounded discourse boundaries; carry an
+    # explicit prior subject only into a conjoined modal/imperative.
+    clauses = re.split(r"(?<=[.!?])\s+|[;\n]|,?\s+but\s+|,\s+then\s+|\s+and\s+(?=must\b|needs? to\b|has to\b|paste\b|copy\b|upload\b|ask\b|tell\b|require\b)", text, flags=_I)
+    for i in range(1, len(clauses)):
+        clause = clauses[i]
+        if re.match(r"(?:must|needs? to|has to)\b", clause, _I):
+            actor = re.search(r"\b" + _MEAT_P + r"\b", clauses[i-1], _I)
+            if actor:
+                clauses[i] = actor.group(0) + " " + clause
+        elif re.match(_MEAT_H + r"\b", clause, _I) and re.match(r"Can you\b|Please\b", clauses[i-1], _I):
+            clauses[i] = "Can you " + clause
+    matches: list[str] = []
+    contextual = physical = human_input = False
+    for i, clause in enumerate(clauses):
+        hits = _meat_hits(clause)
+        next_clause = clauses[i+1] if i+1 < len(clauses) else ""
+        if _PHYSICAL_WALL.search(clause) or (re.search(r"\bpress the physical power button\b", clause, _I)
+                                            and re.match(r"\s*no remote actuator exists\b", next_clause, _I)):
+            physical = True
+            continue
+        if hits and (_INPUT_ONLY.search(clause) or
+                     (any(_INPUT_ONLY.search(c) for c in clauses[i+1:i+3]) and re.search(r"\b(?:upload|provide|share)\b", clause, _I))):
+            human_input = True
+            continue
+        if hits and (_PRODUCT_UI.search(clause) or _NEGATED_HANDOFF.search(clause) or
+                     _RESOLVED_HANDOFF.search(next_clause)):
+            contextual = True
+            # Keep another independent ask in this sentence after a semicolon.
+            for part in clause.split(";"):
+                if not (_PRODUCT_UI.search(part) or _NEGATED_HANDOFF.search(part)
+                        or _RESOLVED_HANDOFF.search(next_clause)):
+                    matches.extend(_meat_hits(part))
+            continue
+        matches.extend(hits)
+    return matches, contextual, physical, human_input
 
 
 _MACHINERY = re.compile(
@@ -529,10 +582,29 @@ def classify(text: str, *, kind: str | None = None, age_hours: float | str | Non
 
     # 1b. The user is not your meat proxy (CEO decree 2026-12-21). A wait that asks a person to
     # perform a step — push, paste, copy, click, upload, run, fill, look up — is not a decision
-    # (HUMAN) and not a wall: it is work the agent can do or build a route for. FAKE, F7.
-    meat = _meat_hits(t)
+    # may be avoidable; classify advisory text only, never infer actual authorization.
+    meat, contextual, physical, human_input = _f7_context(t)
+    consent = re.search(r"\b(?:click (?:the consent button|Allow) to (?:authorize|grant) access|approve (?:this|the) access request)\b", t, _I)
+    if consent:
+        return Verdict(WALL, "possible-consent", 0.6, "reported consent action; verify authorization requirement",
+                       "Preserve the consent boundary; confirm whether the user must grant access, never impersonate them.", [consent.group(0), *meat[:3]])
+    if physical:
+        return Verdict(WALL, "possible-human-only", 0.6,
+                       "reported physical-only action; verify there is no permitted remote route",
+                       "Verify the stated physical-only limitation and scope. Request human action only if actually indispensable.", meat[:3])
+    decision = [h for h in _hits(_HUMAN, t)
+                if not re.match(r"(?:ask|asking|waiting|need)\b", h, _I)]
+    if decision:
+        return Verdict(HUMAN, "", 0.8, "explicit decision addressed to a person",
+                       ACTIONS[HUMAN] + (" Separately verify the independent handoff." if meat else ""), (decision + meat)[:6])
     if meat:
         return Verdict(FAKE, MEAT, 0.85, "asks a person for hands, not a decision", ACTIONS[MEAT], meat[:3])
+    if human_input:
+        return Verdict(HUMAN, "", 0.6, "reported user-owned input, not an agent handoff",
+                       "Verify whether input is genuinely unavailable through authorized tools; ask only for the necessary input.", [])
+    if contextual:
+        return Verdict(FAKE, STALE, 0.2, CONTEXTUAL_ABSTENTION_REASON,
+                       "Do not act on this classification; inspect the actual task and its current evidence.", [])
 
     # 2. A question addressed to a person is the person's queue, never an agent gate.
     human = _hits(_HUMAN, t)
@@ -637,7 +709,7 @@ def classify(text: str, *, kind: str | None = None, age_hours: float | str | Non
 
 RULES = (
     "1 WALL: a credential, spend, publish/deploy/send, destructive, legal or named-freeze phrase, unless a negator sits directly before it",
-    "2 FAKE F7-meat-proxy: a wait that asks a person to perform a step (push, paste, copy, click, upload, run, fill, look up) or names them as the only actor who can — the user is not your meat proxy; walls still win",
+    "2 FAKE F7-meat-proxy: possible avoidable handoff; advisory text observation only, verify authorized capability and preserve user-owned input, genuine decisions/consent, human-only actions and walls",
     "3 HUMAN: the text asks a person a question",
     "4 DEPENDENCY: kind=dependency, or the text names another task",
     "5 WALL: kind=capability (Hermes: a hard wall that surfaces to a person); MACHINERY: kind=transient",

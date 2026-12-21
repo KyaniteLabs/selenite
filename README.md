@@ -17,7 +17,7 @@ One test runs through all of it: **does this step, wait or check earn its cost t
 
 Walls always stand: credentials, spend, publishing or deploying, destructive steps, legal, a named freeze, and questions only a person can answer. Selenite asks those once, as a decision, and never routes around them.
 
-**The user is not your meat proxy.** A person answers decisions; the agent does the hands. Waiting on a person to push, paste, copy, click, upload, run, fill a form or look up a datum is a fake gate (`F7-meat-proxy`), not a human gate: do it, or build the capability (org identity, bot/App token, API, delegated key) and ask its owner once.
+**The user is not your meat proxy.** Complete authorized work yourself; repair or reroute using existing permission before asking for help. Ask only for necessary user-owned input, genuine decisions or consent, or verified human-only actions. F7-meat-proxy reports a possible avoidable handoff; text classification is advisory, never authority to create credentials, expand access, refuse a block, or assign a person a task. Reported possible consent or physical-only walls stay advisory without a declared human kind or trusted verification.
 
 **Selenite needs no cleansing.** The stone clears others and is never cleared itself. Selenite holds to that as a requirement: no upkeep after install, state that trims itself, and a CI gate that keeps its own skill clean, so it never shows up on your list.
 
