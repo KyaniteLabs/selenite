@@ -55,11 +55,7 @@ Transcripts show where the human paid. Run `scripts/mine.py` (read-only, low pri
 
 ## Gate: shrink the human's step
 
-**The user is not your meat proxy.** A person answers decisions; the agent does the hands. Before you
-plan a human step, classify the ask: is this a DECISION only they can make (a wall, below), or is the
-agent asking for hands — push, paste, copy, click, upload, run, fill a form, look up a datum? A
-hands-ask is not a gate: it is a capability gap. Build the route (an existing credential or cached
-token, a service account or bot identity, an API) instead of handing it to a person.
+**The user is not your meat proxy.** Complete authorized work and repair/reroute using existing permissions. Do not hand off avoidable tool steps. A person's necessary unique input, decision, consent, or verified human-only action is legitimate. Check actual capability and provenance before asking; never create or copy credentials, expand access, or bypass an authority boundary just to eliminate a human step. A text-based F7 observation does not establish authority.
 
 Climb this ladder from the top and stop at the first rung that works. Never skip to a checklist because it's easy to write.
 
