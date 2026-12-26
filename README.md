@@ -1,6 +1,8 @@
 # Selenite
 
-<p align="center"><img src="branding/selenite-512.png" alt="Selenite icon: a thick raw satin-spar shard" width="160"></p>
+<p align="center">
+  <img src="branding/selenite-hero.webp" alt="Selenite — friction review for human-agent workflows by KyaniteLabs" width="100%">
+</p>
 
 **Selenite takes friction off the human: fewer manual steps, fewer clicks, fewer things to remember, read or decide.**
 
