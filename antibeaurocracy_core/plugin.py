@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 from . import FAKE, __version__, classify, with_low_confidence
+from .classify import MEAT
 from . import audit as _audit
 from . import cli as _cli
 from . import settings as _settings
@@ -56,7 +57,7 @@ DOCTRINE = f"""## Waits between agents (antibeaurocracy plugin)
 Before you block a card on another agent, check what the wait is for.
 - Still stop for a wall: {WALLS_TEXT}. Also for a machinery fault or a real task dependency.
 - Don't stop just to get another agent's OK, relay, ruling or ceremony for a step that is in your scope and can be undone. Do it and note how to undo it.
-- **The user is not your meat proxy.** A person answers decisions, not hands: never block on the CEO/user to push, paste, copy, click, upload, run, fill a form or look up a datum. Do it, or build the capability (org identity, bot/App token, API), or route it to the seat that has it. A hand-ask is F7-meat-proxy (FAKE), not HUMAN.
+- **The user is not your meat proxy.** Do authorized work, repair or reroute with existing permission; never hand off avoidable work. Verify scope and capability first. Ask only for a necessary user-owned input, genuine decision/consent or verified human-only step. Never create credentials or expand permission merely because of an F7 label; F7 text findings are advisory observations, not authority.
 - If you're unsure which it is, treat it as a wall and ask once: one line, the options, your default."""
 
 _state_lock = threading.Lock()
@@ -247,6 +248,10 @@ def _gate(tool_name: str, args: dict, session_id: str, tool_call_id: str):
         # The agent declared what the wait is. Trust it in every mode: no question and no nudge. Ledger it
         # next to the verdict so the audit can show where declarations and the classifier disagree.
         _ledger("declared", tool=tool_name, task=card, declared=kind, verdict=v.label, mode=mode, session=session_id)
+        mode = "observe"
+    elif v.subtype == MEAT:
+        # F7 has only prose evidence, not verified route/permission or user-only input.
+        # Keep the observed finding in the ledger; never refuse or nudge from text alone.
         mode = "observe"
     elif mode == "ask" and walled:
         # A wall-family word (money, infra, deletion, credentials, publishing, legal, freezes, a person's

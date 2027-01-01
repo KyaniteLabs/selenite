@@ -823,3 +823,11 @@ def test_the_refusal_store_and_its_lock_are_0600(tmp_path):
         os.umask(old)
     for f in tmp_path.iterdir():
         assert stat.S_IMODE(f.stat().st_mode) == 0o600, f.name
+
+def test_f7_text_only_is_observed_not_refused_even_in_ask_mode(tmp_path, monkeypatch):
+    _, ctx = _load_plugin(tmp_path, monkeypatch, {"fake_gate_mode":"ask", "min_confidence":0.0})
+    args = {"task_id":"t_review", "reason":"Can you upload the file?"}
+    assert ctx.hooks["pre_tool_call"](tool_name="kanban_block",args=args,session_id="s") is None
+    rows = _ledger(tmp_path)
+    assert any(r.get("verdict")=="F7-meat-proxy" or "F7-meat-proxy" in str(r.get("verdict")) for r in rows)
+    assert not any(r["event"]=="asked" for r in rows)

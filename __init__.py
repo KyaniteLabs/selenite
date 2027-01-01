@@ -70,6 +70,7 @@ pane = ledger.pane
 
 # Hermes and the tests both load this file as a package, so the facet imports relatively.
 from .antibeaurocracy_core import FAKE, HUMAN, WALL, WALLS_TEXT  # noqa: E402
+from .antibeaurocracy_core.classify import MEAT, CONTEXTUAL_ABSTENTION_REASON  # noqa: E402
 from .antibeaurocracy_core import plugin as fake_gates  # noqa: E402
 from .anticowardice_core import plugin as cowardice  # noqa: E402
 
@@ -211,6 +212,13 @@ def lands_on_a_human(reason: str, verdict, kind: str | None = None) -> bool:
     classifier's default is not a finding, so Selenite's own human-step words decide."""
     if kind in _HUMAN_KINDS:
         return True
+    # An observed F7, contextual abstention, or reported possible wall does
+    # not establish a human-action badge. Declared kinds have already won;
+    # separately identified legacy WALL/HUMAN routes retain their behavior.
+    # A verified receipt would require a trusted input, not prose.
+    if verdict is not None and (verdict.subtype in (MEAT, "possible-consent", "possible-human-only")
+                                or verdict.reason == CONTEXTUAL_ABSTENTION_REASON):
+        return False
     words = bool(_GATE_RE.search(reason)) or "human_gate" in signals.classify(reason)
     if verdict is not None and verdict.evidenced:
         if verdict.cls == FAKE:
